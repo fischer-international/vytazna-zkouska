@@ -78,6 +78,7 @@ fieldset{border:0;margin:0;padding:0}
 .a4{width:794px;height:1123px;background:#fff;color:#111;font:11px/1.32 Barlow,Arial,sans-serif;padding:28px 34px 0;display:flex;flex-direction:column;color-scheme:light}
 .a4 .hd{display:flex;justify-content:space-between;align-items:flex-end;min-height:46px;margin-bottom:8px}
 .a4 .lg{width:200px;height:46px;background:left center/contain no-repeat}
+.a4 .rz{width:200px;height:57px;background:left center/contain no-repeat;margin-top:6px}
 .a4 .pn{text-align:right}.a4 .pn span{display:block;font-weight:600}.a4 .pn b{display:inline-block;font-size:13px;color:#fff;background:#e20713;border:1.5px solid #e20713;padding:2px 8px;margin-top:2px}
 .a4 h1{font-size:15.5px;line-height:1.25;margin:0 0 12px;font-weight:700}
 .a4 .pc{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
@@ -164,7 +165,7 @@ const MONT=[['zatl','zatloukací'],['sroub','šroubovací']];
 const TRN=[['pt','plastový trn'],['ot','ocelový trn'],['kt','plastokovový trn'],['os','ocelový šroub']];
 const DOWELS={'FIF-PN':'pt','FIF-CN':'kt','Termofix PN':'pt','Termofix CN':'kt','Termoz PN 8':'pt','Termoz CN 8':'kt','FIF-CS':'os','Termoz CS II 8':'os','Webertherm CS II 8':'os','Sto-Thermodübel II-F 8/60':'os','Termoz CS II 8 DT110V':'os','Webertherm CS II 8 DT110V':'os','Sto-Thermodübel II-F 8/110':'os','TERMOZ 8 SV II - Ecotwist':'os','Baumit E':'os','Termoz 6H':'os','Termofix H10':'os','Termofix B':'os'};
 const IZOL=['EPS','MW','EPS+MW'];
-const FIRMA_DEF={logo:LOGO,paticka:'',rev:'',upozorneni:'- Výsledky zkoušek platí pouze pro uvedený zkoušený podklad, typ hmoždinky a konkrétní stavbu.\n- Návrh počtu hmoždinek, jejich délku a rozmístění v kotvené ploše vypracovává vždy kompetentní projektant s autorizací.\n- Při návrhu délky hmoždinky je nutno zohlednit nerovnost podkladu, tloušťku nenosných vrstev a lepicí vrstvy pod izolantem.\n- Kotevní hloubka hef je doporučená pro typ podkladu, zjištěný v místě zkoušky. Materiál podkladu se může lokálně měnit.'};
+const FIRMA_DEF={logo:LOGO,razitko:"",paticka:'',rev:'',upozorneni:'- Výsledky zkoušek platí pouze pro uvedený zkoušený podklad, typ hmoždinky a konkrétní stavbu.\n- Návrh počtu hmoždinek, jejich délku a rozmístění v kotvené ploše vypracovává vždy kompetentní projektant s autorizací.\n- Při návrhu délky hmoždinky je nutno zohlednit nerovnost podkladu, tloušťku nenosných vrstev a lepicí vrstvy pod izolantem.\n- Kotevní hloubka hef je doporučená pro typ podkladu, zjištěný v místě zkoušky. Materiál podkladu se může lokálně měnit.'};
 const MAXF=8;
 const PRISTROJ_DEF='HYDRAJAWS 2000';
 /* ---------- profily techniků (ukládají se v tomto zařízení) ---------- */
@@ -302,6 +303,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('#phs button');if
 async function shrink(file,max,q){const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
   const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',q))}finally{URL.revokeObjectURL(url)}}
+/* obrázek s průhledností (razítko) jako PNG: data URL, nebo Blob */
+async function imgPng(file,max,asBlob){const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return asBlob?await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/png')):c.toDataURL('image/png')}finally{URL.revokeObjectURL(url)}}
 async function addPhotos(files){if(!assets){toast('Nahrávání fotek tu není dostupné');return}const pid=PID;
   for(const f of [...files]){if(!P||PID!==pid)break;if(P.fotky.length>=MAXF){toast('Maximum je '+MAXF+' fotek');break}
     $('#upS').textContent='Nahrávám '+f.name+'…';
@@ -336,7 +341,7 @@ function pages(){const p=P,c=calc(p),f=firma,logo=f.logo?`<div class="lg" style=
   </div></div>
   <div class="blk"><b>Poznámky:</b><div class="bx">${esc(p.poznamka)}</div></div>
   <div class="blk"><b>Upozornění:</b><div class="bx">${esc(f.upozorneni)}</div></div>
-  <div class="sig"><b>Měření provedl a protokol vypracoval:</b><div>${esc(p.zpJmeno)}${p.zpMobil?'<br>Mobil: '+esc(p.zpMobil):''}${p.zpEmail?'<br>E-mail: '+esc(p.zpEmail):''}</div></div>
+  <div class="sig"><b>Měření provedl a protokol vypracoval:</b><div>${esc(p.zpJmeno)}${p.zpMobil?'<br>Mobil: '+esc(p.zpMobil):''}${p.zpEmail?'<br>E-mail: '+esc(p.zpEmail):''}${f.razitko?`<div class="rz" style="background-image:url('${blob(f.razitko)}')"></div>`:''}</div></div>
   ${foot}</div>`;
   const out=[p1];const n=p.fotky.length;
   if(n){const cols=n===1?1:2,rws=Math.ceil(n/cols);
@@ -378,6 +383,8 @@ function renderSet(){const f=firma,dis=canAdmin?'':'disabled';
   <div class="sec"><h2>Hlavička a patička PDF</h2><p class="note">${canAdmin?'Společné pro všechny techniky.':'Upravit může jen vlastník nebo editor stránky.'}</p>
    <fieldset ${dis}><p class="sub">Logo</p><div class="logo-prev" style="${f.logo?`background-image:url('${blob(f.logo)}')`:''}"></div>
    <label class="btn up"><input type="file" id="sLogo" accept="image/png,image/jpeg,image/webp">Nahrát logo</label> ${f.logo?'<button class="btn" id="sLogoX">Odebrat logo</button>':''}
+   <p class="sub" style="margin-top:14px">Razítko (v PDF pod „Měření provedl a protokol vypracoval“)</p><div class="logo-prev" style="${f.razitko?`background-image:url('${blob(f.razitko)}')`:''}"></div>
+   <label class="btn up"><input type="file" id="sRz" accept="image/png,image/jpeg,image/webp">Nahrát razítko</label> ${f.razitko?'<button class="btn" id="sRzX">Odebrat razítko</button>':''}
    <label class="f" style="margin-top:12px"><span>Patička (adresa firmy, kontakty, copyright)</span><textarea data-fm="paticka" rows="4">${esc(f.paticka)}</textarea></label>
    <label class="f" style="margin-top:10px"><span>Upozornění v protokolu</span><textarea data-fm="upozorneni" rows="5">${esc(f.upozorneni)}</textarea></label>
    <label class="f" style="margin-top:10px"><span>Revize formuláře (vlevo dole)</span><input data-fm="rev" value="${esc(f.rev)}"></label>
@@ -387,7 +394,9 @@ function renderSet(){const f=firma,dis=canAdmin?'':'disabled';
     try{if(db)await db.doc('nastaveni/firma').set({...firma});else LS.set('vz_firma',firma);toast('Uloženo')}catch(e){toast('Uložení se nezdařilo')}renderSet()};
   $('#sFm').onclick=fmSave;
   const lx=$('#sLogoX');if(lx)lx.onclick=()=>{firma.logo=LOGO;fmSave()};
-  const li=$('#sLogo');if(li)li.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{const b=await shrink(fl,800,.9);if(assets){const r=await assets.upload(b);firma.logo=r.id}else{firma.logo=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}await fmSave()}catch(er){toast('Logo se nepodařilo nahrát')}}}
+  const rx=$('#sRzX');if(rx)rx.onclick=()=>{firma.razitko='';fmSave()};
+  const ri=$('#sRz');if(ri)ri.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{if(assets&&assets!==localAssets){const r=await assets.upload(await imgPng(fl,1000,true));firma.razitko=r.id}else firma.razitko=await imgPng(fl,1000);await fmSave()}catch(er){console.error(er);toast('Razítko se nepodařilo nahrát')}};
+  const li=$('#sLogo');if(li)li.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{const b=await shrink(fl,800,.9);if(assets&&assets!==localAssets){const r=await assets.upload(b);firma.logo=r.id}else{firma.logo=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}await fmSave()}catch(er){toast('Logo se nepodařilo nahrát')}}}
 
 /* ---------- start ---------- */
 $('#brand').src=LOGO;firma={...FIRMA_DEF,...LS.get('vz_firma',{})};if(!firma.logo)firma.logo=LOGO;loadLocal();renderList();show('list');
