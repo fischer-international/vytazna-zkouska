@@ -170,7 +170,7 @@ const PRISTROJ_DEF='HYDRAJAWS 2000';
 /* ---------- profily techniků (ukládají se v tomto zařízení) ---------- */
 const PF_FIELDS=[['jmeno','Jméno a příjmení'],['zkratka','Zkratka do čísla protokolu (např. PAPR)'],['mobil','Mobil','tel'],['email','E-mail','email'],['pristroj','Zkušební přístroj'],['overeni','Platnost ověření do','date']];
 /* Předvyplnění technici: doplní se do každého zařízení, pokud tam technik se stejnou zkratkou ještě není. */
-const TECH_DEF=[{jmeno:'Jan Albrecht',zkratka:'JAAL'},{jmeno:'Filip Fránek',zkratka:'FIFR'},{jmeno:'Patrik Przybyla',zkratka:'PAPR'},{jmeno:'Jan Beneš',zkratka:'JABE'}];
+const TECH_DEF=[{jmeno:'Jan Albrecht',zkratka:'JAAL'},{jmeno:'Filip Fránek',zkratka:'FIFR'},{jmeno:'Patrik Przybyla',zkratka:'PAPR'},{jmeno:'Jan Beneš',zkratka:'JABE'},{jmeno:'Marek Ondrášek',zkratka:'MAON'}];
 let TECH=LS.get('vz_profily',null);
 if(!TECH||!Array.isArray(TECH.list)){const old=LS.get('vz_profil',{});TECH={list:[],active:''};if(old&&Object.values(old).some(v=>String(v||'').trim())){const id='t'+Date.now().toString(36);TECH.list.push({...old,id});TECH.active=id}LS.set('vz_profily',TECH)}
 {let ch=false;TECH_DEF.forEach((d,i)=>{const z=String(d.zkratka||'').toUpperCase();if(z&&!(TECH.skip||[]).includes(z)&&!TECH.list.some(t=>String(t.zkratka||'').toUpperCase()===z)){TECH.list.push({pristroj:PRISTROJ_DEF,...d,zkratka:z,id:'d'+i+z});ch=true}});if(ch){if(!TECH.active&&TECH.list.length)TECH.active=TECH.list[0].id;LS.set('vz_profily',TECH)}}
