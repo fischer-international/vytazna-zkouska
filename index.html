@@ -104,12 +104,14 @@ fieldset{border:0;margin:0;padding:0}
 .a4 .pg{flex:1;display:grid;gap:8px;margin-bottom:12px}
 .a4 .pg div{background:#fff center/contain no-repeat}
 .a4 sub{font-size:.75em}
+@media(max-width:600px){.top{flex-wrap:wrap;row-gap:8px}.top h1{flex:1 1 calc(100% - 160px);min-width:0}.top .btn{flex:1 1 28%;min-width:0;padding-left:6px;padding-right:6px}}
 </style>
 </head>
 <body>
 <header class="top">
   <img class="brand" id="brand" alt="fischer"><h1>Výtažné zkoušky hmoždinek</h1>
   <button class="btn" id="nList">Protokoly</button>
+  <button class="btn" id="nTech">Technik</button>
   <button class="btn" id="nSet">Nastavení</button>
 </header>
 <main>
@@ -127,6 +129,7 @@ fieldset{border:0;margin:0;padding:0}
     <div id="pages"></div>
   </section>
 
+  <section class="view" id="vTech" hidden></section>
   <section class="view" id="vSet" hidden></section>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -164,9 +167,18 @@ const IZOL=['EPS','MW','EPS+MW'];
 const FIRMA_DEF={logo:LOGO,paticka:'',rev:'',upozorneni:'- Výsledky zkoušek platí pouze pro uvedený zkoušený podklad, typ hmoždinky a konkrétní stavbu.\n- Návrh počtu hmoždinek, jejich délku a rozmístění v kotvené ploše vypracovává vždy kompetentní projektant s autorizací.\n- Při návrhu délky hmoždinky je nutno zohlednit nerovnost podkladu, tloušťku nenosných vrstev a lepicí vrstvy pod izolantem.\n- Kotevní hloubka hef je doporučená pro typ podkladu, zjištěný v místě zkoušky. Materiál podkladu se může lokálně měnit.'};
 const MAXF=8;
 const PRISTROJ_DEF='HYDRAJAWS 2000';
+/* ---------- profily techniků (ukládají se v tomto zařízení) ---------- */
+const PF_FIELDS=[['jmeno','Jméno a příjmení'],['zkratka','Zkratka do čísla protokolu (např. PAPR)'],['mobil','Mobil','tel'],['email','E-mail','email'],['pristroj','Zkušební přístroj'],['overeni','Platnost ověření do','date']];
+/* Předvyplnění technici: doplní se do každého zařízení, pokud tam technik se stejnou zkratkou ještě není. */
+const TECH_DEF=[{jmeno:'Jan Albrecht',zkratka:'JAAL'},{jmeno:'Filip Fránek',zkratka:'FIFR'},{jmeno:'Patrik Przybyla',zkratka:'PAPR'},{jmeno:'Jan Beneš',zkratka:'JABE'},{jmeno:'Marek Ondrášek',zkratka:'MAON'},{jmeno:'Pavel Werner',zkratka:'PAWE'}];
+let TECH=LS.get('vz_profily',null);
+if(!TECH||!Array.isArray(TECH.list)){const old=LS.get('vz_profil',{});TECH={list:[],active:''};if(old&&Object.values(old).some(v=>String(v||'').trim())){const id='t'+Date.now().toString(36);TECH.list.push({...old,id});TECH.active=id}LS.set('vz_profily',TECH)}
+{let ch=false;TECH_DEF.forEach((d,i)=>{const z=String(d.zkratka||'').toUpperCase();if(z&&!(TECH.skip||[]).includes(z)&&!TECH.list.some(t=>String(t.zkratka||'').toUpperCase()===z)){TECH.list.push({pristroj:PRISTROJ_DEF,...d,zkratka:z,id:'d'+i+z});ch=true}});if(ch){if(!TECH.active&&TECH.list.length)TECH.active=TECH.list[0].id;LS.set('vz_profily',TECH)}}
+function syncProfil(){const a=TECH.list.find(t=>t.id===TECH.active)||null;if(!a&&TECH.list.length)TECH.active=TECH.list[0].id;profil=TECH.list.find(t=>t.id===TECH.active)||{};}
+function saveTech(){LS.set('vz_profily',TECH);syncProfil()}
 
 let db=null,uid=null,assets=null,dl=null,usr=null,canWrite=true,canAdmin=true,mode='local';
-let list=[],firma={...FIRMA_DEF},profil=LS.get('vz_profil',{}),P=null,PID=null,view='list';
+let list=[],firma={...FIRMA_DEF},profil={},P=null,PID=null,view='list';
 
 /* ---------- výpočet podle Přílohy A ČSN 73 2902 (jako xlsm) ---------- */
 const calc=p=>{const v=(p.rows||[]).map((r,i)=>({i,f:num(r&&r.f)})).filter(x=>x.f!=null&&x.f>0).sort((a,b)=>a.f-b.f||a.i-b.i);
@@ -196,11 +208,12 @@ function flush(){clearTimeout(tmr);tmr=null;if(!P||!pending||!canWrite)return ch
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
 
 /* ---------- navigace ---------- */
-function show(v){view=v;for(const s of ['List','Edit','Prev','Set'])$('#v'+s).hidden=s.toLowerCase()!==v;window.scrollTo(0,0);$('.res')&&($('.res').hidden=v!=='edit')}
+function show(v){view=v;for(const s of ['List','Edit','Prev','Tech','Set'])$('#v'+s).hidden=s.toLowerCase()!==v;window.scrollTo(0,0);$('.res')&&($('.res').hidden=v!=='edit')}
 let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3200)}
 function ask(t,yes){$('#ovT').textContent=t;$('#ov').hidden=false;$('#ovY').onclick=()=>{$('#ov').hidden=true;yes()}}
 $('#ovN').onclick=()=>$('#ov').hidden=true;
 $('#nList').onclick=async()=>{await flush();show('list');renderList()};
+$('#nTech').onclick=async()=>{await flush();renderTech();show('tech')};
 $('#nSet').onclick=async()=>{await flush();renderSet();show('set')};
 $('#q').oninput=()=>renderList();
 $('#bNew').onclick=()=>{if(!canWrite){toast('Máte jen právo čtení');return}openP(store.newId(),blank())};
@@ -209,7 +222,7 @@ $('#bNew').onclick=()=>{if(!canWrite){toast('Máte jen právo čtení');return}o
 function renderList(){const q=$('#q').value.trim().toLowerCase();
   const it=list.filter(p=>!q||[p.cislo,p.objekt,p.adresa,p.zadavatel,p.firma].join(' ').toLowerCase().includes(q));
   $('#items').innerHTML=it.length?it.map(p=>{const c=calc(p);return `<button class="it" data-id="${esc(p.id)}"><span class="ic">${esc(p.cislo||'bez čísla')}</span><span class="id">${esc(dcz(p.datum))}</span><span class="io">${esc(p.objekt||'Objekt nevyplněn')}</span><span class="ir">${c.FRk!=null?'F<sub>Rk</sub> '+fmt(c.FRk)+' kN':esc(c.n)+'/15 zkoušek'}</span><span class="ia">${esc([p.adresa,p.zadavatel].filter(Boolean).join(' · '))}</span></button>`}).join('')
-   :`<div class="empty"><p><b>${q?'Nic nenalezeno.':'Zatím tu není žádný protokol.'}</b></p><p class="note">${q?'Zkuste jiný výraz.':'Založte první tlačítkem Nový protokol. Uloží se pro všechny techniky.'}</p></div>`}
+   :`<div class="empty"><p><b>${q?'Nic nenalezeno.':'Zatím tu není žádný protokol.'}</b></p><p class="note">${q?'Zkuste jiný výraz.':'Založte první tlačítkem Nový protokol. Uloží se v tomto prohlížeči.'}</p></div>`}
 $('#items').onclick=e=>{const b=e.target.closest('.it');if(!b)return;const p=list.find(x=>x.id===b.dataset.id);if(p)openP(p.id,p)};
 
 /* ---------- editor ---------- */
@@ -343,10 +356,18 @@ $('#bPdf').onclick=async e=>{const btn=e.currentTarget;
   finally{box&&box.remove();btn.disabled=false;btn.textContent=old}};
 
 /* ---------- nastavení ---------- */
-function renderSet(){const pf=profil,f=firma,dis=canAdmin?'':'disabled';
-  $('#vSet').innerHTML=`<div class="sec"><h2>Můj profil</h2><p class="note">Předvyplní se do každého nového protokolu. Ukládá se jen pro vás.</p><div class="g">
-   ${[['jmeno','Jméno'],['zkratka','Zkratka do čísla protokolu (např. PAPR)'],['mobil','Mobil'],['email','E-mail'],['pristroj','Zkušební přístroj'],['overeni','Platnost ověření do','date']].map(([k,l,t])=>`<label class="f"><span>${l}</span><input data-p="${k}" ${t?'type="'+t+'"':''} value="${esc(pf[k])}"></label>`).join('')}</div>
-   <p><button class="btn p" id="sPf">Uložit profil</button></p></div>
+function renderTech(){const cur=TECH.list.find(t=>t.id===TECH.active)||null,e=$('#vTech');
+  e.innerHTML=`<div class="sec"><h2>Aktivní technik</h2><p class="note">Údaje aktivního technika se předvyplní do každého nového protokolu a jeho zkratka do čísla protokolu. Profily se ukládají v tomto zařízení.</p>
+   ${TECH.list.length?`<label class="f"><span>Technik</span><select id="tSel">${[...TECH.list].sort((a,b)=>String(a.jmeno||'').localeCompare(String(b.jmeno||''),'cs')||String(a.zkratka||'').localeCompare(String(b.zkratka||''),'cs')).map(t=>`<option value="${esc(t.id)}" ${t.id===TECH.active?'selected':''}>${esc(t.jmeno||'(bez jména)')}${t.zkratka?' – '+esc(t.zkratka):''}</option>`).join('')}</select></label>`:'<p>Zatím není uložený žádný technik.</p>'}
+   <p><button class="btn" id="tNew">+ Nový technik</button></p></div>
+  ${cur?`<div class="sec"><h2>Profil technika</h2><div class="g">${PF_FIELDS.map(([k,l,t])=>`<label class="f"><span>${l}</span><input data-p="${k}" ${t?'type="'+t+'"':''} value="${esc(k==='pristroj'?(cur[k]||PRISTROJ_DEF):cur[k])}"></label>`).join('')}</div>
+   <p><button class="btn p" id="tSave">Uložit technika</button> <button class="btn" id="tDel">Smazat technika</button></p></div>`:''}`;
+  const sel=$('#tSel');if(sel)sel.onchange=()=>{TECH.active=sel.value;saveTech();renderTech();toast('Aktivní technik změněn')};
+  $('#tNew').onclick=()=>{const id='t'+Date.now().toString(36);TECH.list.push({id,pristroj:PRISTROJ_DEF});TECH.active=id;saveTech();renderTech();const i=$('#vTech [data-p=jmeno]');if(i)i.focus()};
+  const sv=$('#tSave');if(sv)sv.onclick=()=>{for(const i of e.querySelectorAll('[data-p]'))cur[i.dataset.p]=i.value.trim();if(cur.zkratka)cur.zkratka=cur.zkratka.toUpperCase();saveTech();renderTech();toast('Technik uložen')};
+  const dl=$('#tDel');if(dl)dl.onclick=()=>ask('Smazat technika '+(cur.jmeno||'')+'? Uložené protokoly zůstanou beze změny.',()=>{if(/^d/.test(cur.id))TECH.skip=[...(TECH.skip||[]),String(cur.zkratka||'').toUpperCase()];TECH.list=TECH.list.filter(t=>t.id!==cur.id);if(TECH.active===cur.id)TECH.active='';saveTech();renderTech();toast('Technik smazán')})}
+function renderSet(){const f=firma,dis=canAdmin?'':'disabled';
+  $('#vSet').innerHTML=`<p class="note">Údaje technika (jméno, zkratka, přístroj) najdete v záložce Technik.</p>
   <div class="sec"><h2>Hlavička a patička PDF</h2><p class="note">${canAdmin?'Společné pro všechny techniky.':'Upravit může jen vlastník nebo editor stránky.'}</p>
    <fieldset ${dis}><p class="sub">Logo</p><div class="logo-prev" style="${f.logo?`background-image:url('${blob(f.logo)}')`:''}"></div>
    <label class="btn up"><input type="file" id="sLogo" accept="image/png,image/jpeg,image/webp">Nahrát logo</label> ${f.logo?'<button class="btn" id="sLogoX">Odebrat logo</button>':''}
@@ -355,8 +376,6 @@ function renderSet(){const pf=profil,f=firma,dis=canAdmin?'':'disabled';
    <label class="f" style="margin-top:10px"><span>Revize formuláře (vlevo dole)</span><input data-fm="rev" value="${esc(f.rev)}"></label>
    <p><button class="btn p" id="sFm">Uložit hlavičku a patičku</button></p></fieldset></div>
   <p class="note">Výpočet: F1 je průměr pěti nejnižších hodnot F<sub>max</sub>, F<sub>Rk</sub> = 0,6 · F1 (stejně jako dosavadní xlsm).</p>`;
-  $('#sPf').onclick=async()=>{for(const i of document.querySelectorAll('[data-p]'))profil[i.dataset.p]=i.value;LS.set('vz_profil',profil);
-    try{if(db&&uid)await db.doc('data/users/'+uid+'/profil').set({...profil});toast('Profil uložen')}catch(e){toast('Profil uložen jen v tomto zařízení')}};
   const fmSave=async()=>{for(const i of document.querySelectorAll('[data-fm]'))firma[i.dataset.fm]=i.value;
     try{if(db)await db.doc('nastaveni/firma').set({...firma});else LS.set('vz_firma',firma);toast('Uloženo')}catch(e){toast('Uložení se nezdařilo')}renderSet()};
   $('#sFm').onclick=fmSave;
@@ -365,13 +384,14 @@ function renderSet(){const pf=profil,f=firma,dis=canAdmin?'':'disabled';
 
 /* ---------- start ---------- */
 $('#brand').src=LOGO;firma={...FIRMA_DEF,...LS.get('vz_firma',{})};if(!firma.logo)firma.logo=LOGO;loadLocal();renderList();show('list');
+syncProfil();
 (async()=>{const [d,u,a,w]=await Promise.all(['db','user','assets','downloads'].map(use));assets=a||localAssets;dl=w;usr=u;if(!a&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  if(!d){mode='local';$('#ban').hidden=false;$('#ban').textContent='Testovací verze: protokoly se ukládají jen v tomto prohlížeči. Sdílené úložiště doplníme v GitHub verzi.';return}
+  if(!d){mode='local';$('#ban').hidden=false;$('#ban').textContent='Protokoly, fotky a profily techniků se ukládají jen v tomto prohlížeči.';return}
   db=d;mode='db';list=[];
   try{uid=u?await u.id():null}catch(e){}
   try{const cw=u&&u.can?await u.can('data.write'):null;if(cw===false)canWrite=false;canAdmin=u&&u.canEdit?!!(await u.canEdit()):false}catch(e){}
   if(!canWrite){$('#ban').hidden=false;$('#ban').textContent='Máte přístup jen pro čtení. Protokoly můžete prohlížet a stahovat jako PDF.'}
-  if(uid){try{const s=await db.doc('data/users/'+uid+'/profil').get();if(s.exists)profil={...profil,...s.data()}}catch(e){}}
+  if(uid&&!TECH.list.length){try{const s=await db.doc('data/users/'+uid+'/profil').get();if(s.exists){const id='t'+Date.now().toString(36);TECH.list.push({...s.data(),id});TECH.active=id;saveTech()}}catch(e){}}
   const lt=setTimeout(()=>{if(!list.length)$('#items').innerHTML='<p class="note">Protokoly se zatím nepodařilo načíst. Zkontrolujte připojení, stránka to zkouší dál.</p>'},10000);
   db.collection('protokoly').orderBy('updatedAt','desc').limit(1000).onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(lt);list=s.docs.map(x=>({...x.data(),id:x.id}));if(view==='list')renderList()},e=>{clearTimeout(lt);$('#items').innerHTML='<p class="note">Protokoly nelze načíst.</p>';console.error(e)});
   db.doc('nastaveni/firma').onSnapshot(s=>{firma={...FIRMA_DEF,...(s.exists?s.data():{})};if(view==='prev')renderPrev()},e=>console.error(e));
