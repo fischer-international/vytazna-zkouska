@@ -163,6 +163,7 @@ const DOWELS={'FIF-PN':'pt','FIF-CN':'kt','Termofix PN':'pt','Termofix CN':'kt',
 const IZOL=['EPS','MW','EPS+MW'];
 const FIRMA_DEF={logo:LOGO,paticka:'',rev:'',upozorneni:'- Výsledky zkoušek platí pouze pro uvedený zkoušený podklad, typ hmoždinky a konkrétní stavbu.\n- Návrh počtu hmoždinek, jejich délku a rozmístění v kotvené ploše vypracovává vždy kompetentní projektant s autorizací.\n- Při návrhu délky hmoždinky je nutno zohlednit nerovnost podkladu, tloušťku nenosných vrstev a lepicí vrstvy pod izolantem.\n- Kotevní hloubka hef je doporučená pro typ podkladu, zjištěný v místě zkoušky. Materiál podkladu se může lokálně měnit.'};
 const MAXF=8;
+const PRISTROJ_DEF='HYDRAJAWS 2000';
 
 let db=null,uid=null,assets=null,dl=null,usr=null,canWrite=true,canAdmin=true,mode='local';
 let list=[],firma={...FIRMA_DEF},profil=LS.get('vz_profil',{}),P=null,PID=null,view='list';
@@ -179,8 +180,8 @@ const store={
 };
 function loadLocal(){const m=LS.get('vz_list',{});list=Object.keys(m).map(id=>({...m[id],id})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(view==='list')renderList()}
 
-function blank(){return{cislo:nextCislo(),datum:today(),teplota:'',leseni:'NE',misto:'',mistoPozn:'S - severní, J - jižní, Z - západní, V - východní',objekt:'',adresa:'',firma:'',zadavatel:'',system:'',mat:[],matJine:'',vrtani:'prikl',vrtak:'8,45',vrtakPred:'8,45',vrtakPo:'8,45',izolant:'',omitka:'',typ:'',montaz:'',trn:'',tAll:'',hAll:'',rows:Array.from({length:15},()=>({f:'',t:'',h:''})),pristroj:profil.pristroj||'',overeni:profil.overeni||'',poznamka:'',zpJmeno:profil.jmeno||'',zpMobil:profil.mobil||'',zpEmail:profil.email||'',fotky:[]}}
-function norm(p){const b=blank(),o={...b,...p};o.rows=Array.from({length:15},(_,i)=>{const r=(p.rows||[])[i]||{};return{f:String(r.f??''),t:String(r.t??''),h:String(r.h??'')}});o.mat=Array.isArray(o.mat)?o.mat.map(String):[];o.fotky=Array.isArray(o.fotky)?o.fotky.filter(x=>x&&x.id).slice(0,MAXF):[];for(const k in b)if(typeof b[k]==='string')o[k]=String(o[k]??'');delete o.id;return o}
+function blank(){return{cislo:nextCislo(),datum:today(),teplota:'',leseni:'NE',misto:'',mistoPozn:'S - severní, J - jižní, Z - západní, V - východní',objekt:'',adresa:'',firma:'',zadavatel:'',system:'',mat:[],matJine:'',vrtani:'prikl',vrtak:'8,45',vrtakPred:'8,45',vrtakPo:'8,45',izolant:'',omitka:'',typ:'',montaz:'',trn:'',tAll:'',hAll:'',rows:Array.from({length:15},()=>({f:'',t:'',h:''})),pristroj:profil.pristroj||PRISTROJ_DEF,overeni:profil.overeni||'',poznamka:'',zpJmeno:profil.jmeno||'',zpMobil:profil.mobil||'',zpEmail:profil.email||'',fotky:[]}}
+function norm(p){const b=blank(),o={...b,...p};o.rows=Array.from({length:15},(_,i)=>{const r=(p.rows||[])[i]||{};return{f:String(r.f??''),t:String(r.t??''),h:String(r.h??'')}});o.mat=Array.isArray(o.mat)?o.mat.map(String):[];if(!String(o.pristroj||'').trim())o.pristroj=PRISTROJ_DEF;o.fotky=Array.isArray(o.fotky)?o.fotky.filter(x=>x&&x.id).slice(0,MAXF):[];for(const k in b)if(typeof b[k]==='string')o[k]=String(o[k]??'');delete o.id;return o}
 function nextCislo(){const y=new Date().getFullYear(),z=String(profil.zkratka||'').trim().toUpperCase();let m=0;for(const p of list){const r=/^(\d+)\/(\d{4})(?:\/(.*))?$/.exec(String(p.cislo||'').trim());if(r&&+r[2]===y&&String(r[3]||'').toUpperCase()===z)m=Math.max(m,+r[1])}return (m+1)+'/'+y+(z?'/'+z:'')}
 
 /* ---------- ukládání ---------- */
@@ -237,7 +238,7 @@ function renderEdit(){
     <div class="g" style="margin-top:10px"><label class="f"><span>Typ a tloušťka tepelného izolantu</span><input data-k="izolant" list="dlIz" value="${esc(P.izolant)}"></label>${fld('omitka','Tloušťka povrchové úpravy zdiva (mm)','placeholder="např. 10-20"')}</div>
   </div>
   <div class="sec"><h2>4) Typ zkoušené hmoždinky</h2>
-    <label class="f"><span>Hmoždinka (vyberte nebo napište)</span><input data-k="typ" list="dlTyp" value="${esc(P.typ)}"></label>
+    ${(()=>{const v=P.typ.trim(),j=!!v&&!DOWELS[v];return`<label class="f"><span>Hmoždinka</span><select id="typSel"><option value="" ${v?'':'selected'} disabled>– vyberte –</option>${Object.keys(DOWELS).map(d=>`<option value="${esc(d)}" ${d===v?'selected':''}>${esc(d)}</option>`).join('')}<option value="__jiny" ${j?'selected':''}>Jiný typ (napsat)…</option></select></label><label class="f" id="typJ" ${j?'':'hidden'}><span>Jiný typ hmoždinky</span><input data-k="typ" value="${esc(j?P.typ:'')}"></label>`})()}
     <div class="g" style="margin-top:6px"><div><p class="sub">Způsob montáže</p>${rad('montaz',MONT)}</div><div><p class="sub">Aktivační trn</p>${rad('trn',TRN)}</div></div>
     <p class="note">U hmoždinek ze seznamu se montáž a trn vyplní samy.</p>
   </div>
@@ -253,7 +254,6 @@ function renderEdit(){
     <label class="btn up" id="upL"><input type="file" id="upI" accept="image/*" multiple>Přidat fotky</label> <span class="note" id="upS"></span></div>
   <div class="sec"><h2>Měření provedl a protokol vypracoval</h2><div class="g">${fld('zpJmeno','Jméno','','w')}${fld('zpMobil','Mobil','inputmode="tel"')}${fld('zpEmail','E-mail','inputmode="email"')}</div></div>
   </fieldset>
-  <datalist id="dlTyp">${Object.keys(DOWELS).map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
   <datalist id="dlIz">${IZOL.map(d=>`<option value="${d}">`).join('')}</datalist>
   <div class="res"><div class="in"><div class="v"><small>F1 (průměr 5 nejnižších)</small><span><b id="cF1">–</b> kN</span></div><div class="v"><small>F<sub>Rk</sub>(N<sub>Rk</sub>) = F1 · 0,6</small><span><b class="k" id="cFR">–</b> kN</span></div><button class="btn a" id="bPrev">Náhled a PDF</button><span class="n" id="cN"></span></div></div>`;
   $('#eBack').onclick=$('#nList').onclick;
@@ -268,7 +268,8 @@ function updCalc(){const c=calc(P);$('#cF1').textContent=fmt(c.F1);$('#cFR').tex
   P.rows.forEach((_,i)=>{const r=$('#r'+i);if(r)r.classList.toggle('low',c.low.includes(i))})}
 function applyTyp(){const t=DOWELS[P.typ.trim()];if(!t)return;P.trn=t;P.montaz=t==='os'?'sroub':'zatl';for(const k of ['trn','montaz'])for(const r of document.querySelectorAll(`input[name=${k}]`))r.checked=r.value===P[k]}
 $('#vEdit').addEventListener('input',e=>{const t=e.target;if(!P||!t.matches('input,select,textarea'))return;
-  if(t.dataset.row!=null){P.rows[+t.dataset.row][t.dataset.c]=t.value}
+  if(t.id==='typSel'){const j=$('#typJ'),i=j.querySelector('input');if(t.value==='__jiny'){j.hidden=false;if(DOWELS[P.typ.trim()]){P.typ='';i.value=''}i.focus()}else{j.hidden=true;i.value='';P.typ=t.value;applyTyp()}}
+  else if(t.dataset.row!=null){P.rows[+t.dataset.row][t.dataset.c]=t.value}
   else if(t.dataset.arr){const s=new Set(P[t.dataset.arr]);t.checked?s.add(t.value):s.delete(t.value);P[t.dataset.arr]=[...s].sort()}
   else if(t.dataset.k){const k=t.dataset.k;P[k]=t.value;if(k==='typ')applyTyp();if(k==='tAll'||k==='hAll'){const c=k==='tAll'?'t':'h';for(const i of document.querySelectorAll(`input[data-c=${c}]`))i.placeholder=t.value}}
   else return;updCalc();dirty()});
