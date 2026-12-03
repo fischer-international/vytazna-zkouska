@@ -163,6 +163,7 @@ const DOWELS={'FIF-PN':'pt','FIF-CN':'kt','Termofix PN':'pt','Termofix CN':'kt',
 const IZOL=['EPS','MW','EPS+MW'];
 const FIRMA_DEF={logo:LOGO,paticka:'',rev:'',upozorneni:'- Výsledky zkoušek platí pouze pro uvedený zkoušený podklad, typ hmoždinky a konkrétní stavbu.\n- Návrh počtu hmoždinek, jejich délku a rozmístění v kotvené ploše vypracovává vždy kompetentní projektant s autorizací.\n- Při návrhu délky hmoždinky je nutno zohlednit nerovnost podkladu, tloušťku nenosných vrstev a lepicí vrstvy pod izolantem.\n- Kotevní hloubka hef je doporučená pro typ podkladu, zjištěný v místě zkoušky. Materiál podkladu se může lokálně měnit.'};
 const MAXF=8;
+const PRISTROJ_DEF='HYDRAJAWS 2000';
 
 let db=null,uid=null,assets=null,dl=null,usr=null,canWrite=true,canAdmin=true,mode='local';
 let list=[],firma={...FIRMA_DEF},profil=LS.get('vz_profil',{}),P=null,PID=null,view='list';
@@ -179,8 +180,8 @@ const store={
 };
 function loadLocal(){const m=LS.get('vz_list',{});list=Object.keys(m).map(id=>({...m[id],id})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(view==='list')renderList()}
 
-function blank(){return{cislo:nextCislo(),datum:today(),teplota:'',leseni:'NE',misto:'',mistoPozn:'S - severní, J - jižní, Z - západní, V - východní',objekt:'',adresa:'',firma:'',zadavatel:'',system:'',mat:[],matJine:'',vrtani:'prikl',vrtak:'8,45',vrtakPred:'8,45',vrtakPo:'8,45',izolant:'',omitka:'',typ:'',montaz:'',trn:'',tAll:'',hAll:'',rows:Array.from({length:15},()=>({f:'',t:'',h:''})),pristroj:profil.pristroj||'',overeni:profil.overeni||'',poznamka:'',zpJmeno:profil.jmeno||'',zpMobil:profil.mobil||'',zpEmail:profil.email||'',fotky:[]}}
-function norm(p){const b=blank(),o={...b,...p};o.rows=Array.from({length:15},(_,i)=>{const r=(p.rows||[])[i]||{};return{f:String(r.f??''),t:String(r.t??''),h:String(r.h??'')}});o.mat=Array.isArray(o.mat)?o.mat.map(String):[];o.fotky=Array.isArray(o.fotky)?o.fotky.filter(x=>x&&x.id).slice(0,MAXF):[];for(const k in b)if(typeof b[k]==='string')o[k]=String(o[k]??'');delete o.id;return o}
+function blank(){return{cislo:nextCislo(),datum:today(),teplota:'',leseni:'NE',misto:'',mistoPozn:'S - severní, J - jižní, Z - západní, V - východní',objekt:'',adresa:'',firma:'',zadavatel:'',system:'',mat:[],matJine:'',vrtani:'prikl',vrtak:'8,45',vrtakPred:'8,45',vrtakPo:'8,45',izolant:'',omitka:'',typ:'',montaz:'',trn:'',tAll:'',hAll:'',rows:Array.from({length:15},()=>({f:'',t:'',h:''})),pristroj:profil.pristroj||PRISTROJ_DEF,overeni:profil.overeni||'',poznamka:'',zpJmeno:profil.jmeno||'',zpMobil:profil.mobil||'',zpEmail:profil.email||'',fotky:[]}}
+function norm(p){const b=blank(),o={...b,...p};o.rows=Array.from({length:15},(_,i)=>{const r=(p.rows||[])[i]||{};return{f:String(r.f??''),t:String(r.t??''),h:String(r.h??'')}});o.mat=Array.isArray(o.mat)?o.mat.map(String):[];if(!String(o.pristroj||'').trim())o.pristroj=PRISTROJ_DEF;o.fotky=Array.isArray(o.fotky)?o.fotky.filter(x=>x&&x.id).slice(0,MAXF):[];for(const k in b)if(typeof b[k]==='string')o[k]=String(o[k]??'');delete o.id;return o}
 function nextCislo(){const y=new Date().getFullYear(),z=String(profil.zkratka||'').trim().toUpperCase();let m=0;for(const p of list){const r=/^(\d+)\/(\d{4})(?:\/(.*))?$/.exec(String(p.cislo||'').trim());if(r&&+r[2]===y&&String(r[3]||'').toUpperCase()===z)m=Math.max(m,+r[1])}return (m+1)+'/'+y+(z?'/'+z:'')}
 
 /* ---------- ukládání ---------- */
