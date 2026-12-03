@@ -170,10 +170,17 @@ const PRISTROJ_DEF='HYDRAJAWS 2000';
 /* ---------- profily techniků (ukládají se v tomto zařízení) ---------- */
 const PF_FIELDS=[['jmeno','Jméno a příjmení'],['zkratka','Zkratka do čísla protokolu (např. PAPR)'],['mobil','Mobil','tel'],['email','E-mail','email'],['pristroj','Zkušební přístroj'],['overeni','Platnost ověření do','date']];
 /* Předvyplnění technici: doplní se do každého zařízení, pokud tam technik se stejnou zkratkou ještě není. */
-const TECH_DEF=[{jmeno:'Jan Albrecht',zkratka:'JAAL'},{jmeno:'Filip Fránek',zkratka:'FIFR'},{jmeno:'Patrik Przybyla',zkratka:'PAPR'},{jmeno:'Jan Beneš',zkratka:'JABE'},{jmeno:'Marek Ondrášek',zkratka:'MAON'},{jmeno:'Pavel Werner',zkratka:'PAWE'}];
+const TECH_DEF=[
+ {jmeno:'Filip Fránek',zkratka:'FIFR',email:'filip.franek@fischer-cz.cz',mobil:'+420 737 222 220'},
+ {jmeno:'Jan Albrecht',zkratka:'JAAL',email:'jan.albrecht@fischer-cz.cz',mobil:'604 703 831'},
+ {jmeno:'Jan Beneš',zkratka:'JABE',email:'jan.benes@fischer-cz.cz',mobil:'+420 733 163 933'},
+ {jmeno:'Marek Ondrášek',zkratka:'MAON',email:'marek.ondrasek@fischer-cz.cz',mobil:'+420 605 226 557'},
+ {jmeno:'Patrik Przybyla',zkratka:'PAPR',email:'patrik.przybyla@fischer-cz.cz',mobil:'+420 739 685 037'},
+ {jmeno:'Pavel Werner',zkratka:'PAWE',email:'pavel.werner@fischer-cz.cz',mobil:'+420 737 213 888'}];
 let TECH=LS.get('vz_profily',null);
 if(!TECH||!Array.isArray(TECH.list)){const old=LS.get('vz_profil',{});TECH={list:[],active:''};if(old&&Object.values(old).some(v=>String(v||'').trim())){const id='t'+Date.now().toString(36);TECH.list.push({...old,id});TECH.active=id}LS.set('vz_profily',TECH)}
-{let ch=false;TECH_DEF.forEach((d,i)=>{const z=String(d.zkratka||'').toUpperCase();if(z&&!(TECH.skip||[]).includes(z)&&!TECH.list.some(t=>String(t.zkratka||'').toUpperCase()===z)){TECH.list.push({pristroj:PRISTROJ_DEF,...d,zkratka:z,id:'d'+i+z});ch=true}});if(ch){if(!TECH.active&&TECH.list.length)TECH.active=TECH.list[0].id;LS.set('vz_profily',TECH)}}
+{let ch=false;TECH_DEF.forEach((d,i)=>{const z=String(d.zkratka||'').toUpperCase();const ex=TECH.list.find(t=>String(t.zkratka||'').toUpperCase()===z);if(ex){for(const k of ['jmeno','mobil','email'])if(d[k]&&!String(ex[k]||'').trim()){ex[k]=d[k];ch=true}}
+ else if(z&&!(TECH.skip||[]).includes(z)){TECH.list.push({pristroj:PRISTROJ_DEF,...d,zkratka:z,id:'d'+i+z});ch=true}});if(ch){if(!TECH.active&&TECH.list.length)TECH.active=TECH.list[0].id;LS.set('vz_profily',TECH)}}
 function syncProfil(){const a=TECH.list.find(t=>t.id===TECH.active)||null;if(!a&&TECH.list.length)TECH.active=TECH.list[0].id;profil=TECH.list.find(t=>t.id===TECH.active)||{};}
 function saveTech(){LS.set('vz_profily',TECH);syncProfil()}
 
